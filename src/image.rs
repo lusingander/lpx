@@ -1,6 +1,10 @@
-use std::{fs::File, io::Cursor};
+use std::fs::File;
 
 use base64::Engine;
+use image::{
+    ImageEncoder,
+    codecs::png::{CompressionType, FilterType, PngEncoder},
+};
 use rayon::prelude::*;
 
 use crate::protocol::ImageProtocol;
@@ -119,17 +123,16 @@ struct Frame {
 }
 
 fn frame_to_png_bytes(frame: &Frame, width: u32, height: u32) -> Result<Vec<u8>, String> {
-    let mut buf = Cursor::new(Vec::new());
-    image::write_buffer_with_format(
-        &mut buf,
-        &frame.rgba_bytes,
-        width,
-        height,
-        image::ColorType::Rgba8,
-        image::ImageFormat::Png,
-    )
-    .map_err(|e| e.to_string())?;
-    Ok(buf.into_inner())
+    let mut buf = Vec::new();
+    PngEncoder::new_with_quality(&mut buf, CompressionType::Default, FilterType::Adaptive)
+        .write_image(
+            &frame.rgba_bytes,
+            width,
+            height,
+            image::ExtendedColorType::Rgba8,
+        )
+        .map_err(|e| e.to_string())?;
+    Ok(buf)
 }
 
 fn to_base64_str(bytes: &[u8]) -> String {
