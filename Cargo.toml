@@ -1,6 +1,6 @@
 [package]
 name = "lpx"
-version = "0.1.0"
+version = "0.1.1"
 description = "Terminal Animated GIF Viewer"
 authors = ["Kyosuke Fujimoto <kyoro.f@gmail.com>"]
 repository = "https://github.com/lusingander/lpx"
