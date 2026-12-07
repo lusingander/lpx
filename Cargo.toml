@@ -3,7 +3,6 @@ name = "lpx"
 version = "0.1.0"
 description = "Terminal Animated GIF Viewer"
 authors = ["Kyosuke Fujimoto <kyoro.f@gmail.com>"]
-homepage = "https://github.com/lusingander/lpx"
 repository = "https://github.com/lusingander/lpx"
 readme = "README.md"
 license = "MIT"
