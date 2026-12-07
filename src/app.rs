@@ -3,6 +3,7 @@ use std::{num::NonZeroU16, sync::mpsc};
 use ratatui::{
     DefaultTerminal, Frame,
     buffer::{Buffer, CellDiffOption},
+    crossterm::SynchronizedUpdate,
     layout::{Constraint, Layout, Margin, Rect, Size},
     style::{Style, Stylize},
     text::Line,
@@ -76,7 +77,16 @@ impl App {
         rx: mpsc::Receiver<AppEvent>,
     ) -> Result<(), Box<dyn std::error::Error>> {
         loop {
-            terminal.draw(|f| self.render(f))?;
+            std::io::stdout().sync_update(|_| -> std::io::Result<()> {
+                if self.clear_on_next_render {
+                    terminal.clear()?;
+                    self.protocol.clear();
+                    self.clear_on_next_render = false;
+                }
+
+                terminal.draw(|f| self.render(f))?;
+                Ok(())
+            })??;
 
             self.update_player_state();
 
@@ -137,12 +147,6 @@ impl App {
                 AppEvent::NextFrame => {
                     self.select_next_frame();
                 }
-            }
-
-            if self.clear_on_next_render {
-                terminal.clear()?;
-                self.protocol.clear();
-                self.clear_on_next_render = false;
             }
         }
     }
