@@ -1,4 +1,4 @@
-use std::{sync::mpsc, thread};
+use std::{sync::mpsc, thread, time::Duration};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -14,6 +14,10 @@ pub fn new() -> (mpsc::Sender<AppEvent>, mpsc::Receiver<AppEvent>) {
     let event_tx = tx.clone();
     thread::spawn(move || {
         loop {
+            // Let terminal cursor queries acquire Crossterm's shared event reader.
+            if !ratatui::crossterm::event::poll(Duration::from_millis(100)).unwrap() {
+                continue;
+            }
             match ratatui::crossterm::event::read().unwrap() {
                 ratatui::crossterm::event::Event::Key(ev) => {
                     event_tx.send(AppEvent::Key(ev)).unwrap();

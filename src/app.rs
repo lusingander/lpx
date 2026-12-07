@@ -1,8 +1,8 @@
-use std::sync::mpsc;
+use std::{num::NonZeroU16, sync::mpsc};
 
 use ratatui::{
     DefaultTerminal, Frame,
-    buffer::Buffer,
+    buffer::{Buffer, CellDiffOption},
     layout::{Constraint, Layout, Margin, Rect, Size},
     style::{Style, Stylize},
     text::Line,
@@ -335,14 +335,17 @@ impl App {
         let image = self.images.get(self.current_frame);
         let encoded = image.protocol_encoded(self.protocol, w, h);
 
-        buf[(l, t)].set_symbol(&encoded);
+        // The escape sequence is emitted from one cell; it is not visible text.
+        buf[(l, t)]
+            .set_symbol(&encoded)
+            .set_diff_option(CellDiffOption::ForcedWidth(NonZeroU16::MIN));
 
         for col in l..r {
             for row in t..b {
                 if col == l && row == t {
                     continue;
                 }
-                buf[(col, row)].set_skip(true);
+                buf[(col, row)].set_diff_option(CellDiffOption::Skip);
             }
         }
     }
@@ -495,6 +498,41 @@ mod tests {
 
     use ratatui::layout::Rect;
     use rstest::rstest;
+
+    #[rstest]
+    #[case(ImageProtocol::Iterm2)]
+    #[case(ImageProtocol::Kitty)]
+    fn test_render_image_preserves_surrounding_cells(#[case] protocol: ImageProtocol) {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/animation.gif");
+        let images = Images::load(std::fs::File::open(path).unwrap(), "animation.gif").unwrap();
+        let (tx, _) = mpsc::channel();
+        let mut app = App::new(images, protocol, 10, None, Theme::default(), tx);
+        let image_area = Rect::new(3, 2, 10, 5);
+        let mut previous = Buffer::empty(Rect::new(0, 0, 20, 10));
+
+        for frame in 0..2 {
+            let mut current = Buffer::empty(previous.area);
+            app.render_image(&mut current, image_area);
+            current[(0, 9)].set_symbol("s");
+
+            let updates = previous.diff(&current);
+            let image_updates = updates
+                .iter()
+                .filter(|(x, y, _)| image_area.contains((*x, *y).into()))
+                .collect::<Vec<_>>();
+            assert_eq!(image_updates.len(), 1);
+            let (x, y, cell) = image_updates[0];
+            assert_eq!((*x, *y), (3, 2));
+            assert_eq!(cell.symbol(), current[(3, 2)].symbol());
+            assert_eq!(
+                updates.iter().any(|(x, y, _)| (*x, *y) == (0, 9)),
+                frame == 0,
+            );
+
+            previous = current;
+            app.select_next_frame();
+        }
+    }
 
     #[rstest]
     #[case(Rect::new(0, 0, 10, 5), (100, 100), ScaledImageArea { l: 0, t: 0, r: 10, b: 5, w: 10, h: 5 })]
